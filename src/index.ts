@@ -1,30 +1,36 @@
 import { Client, GatewayIntentBits } from "discord.js";
 import { config } from "dotenv";
 import { Handler } from "./lib/handler.lib";
-import { Logger } from "./utils/logger";
+import { initLogger, Logger } from "./utils/logger";
 
-Logger({
-	level: "INFO",
-	message: "Starting bot...",
-});
+async function startBot(): Promise<void> {
+	await initLogger();
 
-// Load environment variables from .env file
-config({ quiet: true });
+	Logger({
+		level: "INFO",
+		message: "Starting bot...",
+	});
 
-const client = new Client({
-	intents: [
-		GatewayIntentBits.Guilds,
-		GatewayIntentBits.GuildMembers,
-		GatewayIntentBits.GuildMessages,
-		GatewayIntentBits.MessageContent,
-	],
-});
+	// Load environment variables from .env file
+	config({ quiet: true });
 
-// Initialize the bot handler with the client
-const botHandler = new Handler(client);
+	const client = new Client({
+		intents: [
+			GatewayIntentBits.Guilds,
+			GatewayIntentBits.GuildMembers,
+			GatewayIntentBits.GuildMessages,
+			GatewayIntentBits.MessageContent,
+		],
+	});
 
-// Start the bot by running the main function
-botHandler.main().catch((error) => {
+	// Initialize the bot handler with the client
+	const botHandler = new Handler(client);
+
+	// Start the bot by running the main function
+	await botHandler.main();
+}
+
+startBot().catch((error) => {
 	console.error("Error starting the bot:", error);
 	process.exit(1);
 });
