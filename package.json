@@ -17,12 +17,15 @@
 		"lint:write": "biome lint --write .",
 		"format": "biome format --write .",
 		"typecheck": "tsc --noEmit",
-		"validate": "npm run typecheck && npm run ci"
+		"validate": "npm run typecheck && npm run ci",
+		"obfuscate": "npx javascript-obfuscator ./build --output ./bot --exclude node_modules --dead-code-injection true --debug-protection true --self-defending true --options-preset high-obfuscation --split-strings true --transform-object-keys true",
+		"release": "npm run build && npm run obfuscate"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "2.6.9",
 		"@types/better-sqlite3": "^9.6.0",
 		"@types/node": "^26.6.11",
+		"javascript-obfuscator": "^5.11.0",
 		"tsx": "^4.23.15",
 		"typescript": "^7.0.2"
 	},
