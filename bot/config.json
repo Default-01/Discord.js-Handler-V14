@@ -1,14 +1,14 @@
 {
-  "general_bot_token": "",
-  "general_guild_id": "",
-  "presence_username": "",
-  "presence_type": "playing",
-  "presence_status": "online",
-  "presence_activity": "",
-  "database_enabled": false,
-  "database_host": "",
-  "database_port": 5432,
-  "database_user": "",
-  "database_password": "",
-  "database_name": ""
+	"general_bot_token": "",
+	"general_guild_id": "",
+	"presence_username": "",
+	"presence_type": "playing",
+	"presence_status": "online",
+	"presence_activity": "",
+	"database_enabled": false,
+	"database_host": "",
+	"database_port": 5432,
+	"database_user": "",
+	"database_password": "",
+	"database_name": ""
 }

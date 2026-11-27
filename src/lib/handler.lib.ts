@@ -1,4 +1,4 @@
-import { readFile, readdir } from "node:fs/promises";
+import { readdir, readFile } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import SQLite from "better-sqlite3";
@@ -9,13 +9,13 @@ import {
 	type Client,
 	Collection,
 	Events,
-	InteractionType,
 	type Interaction,
+	InteractionType,
 	type PresenceStatusData,
 } from "discord.js";
 import { Kysely, MysqlDialect, SqliteDialect } from "kysely";
 import { createPool } from "mysql2";
-import { type BotConfigType, configSchema } from "../schemas/config.schema.js";
+import { configSchema } from "../schemas/config.schema.js";
 import type { Database } from "../types/db.types.js";
 import type {
 	BotCommand,
@@ -88,7 +88,10 @@ export class Handler {
 			});
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
-			Logger({ message: `Error logging in the bot: ${message}`, level: "ERROR" });
+			Logger({
+				message: `Error logging in the bot: ${message}`,
+				level: "ERROR",
+			});
 			throw error;
 		}
 	}
@@ -136,9 +139,7 @@ export class Handler {
 	}
 
 	private async importModule(category: string, file: string): Promise<unknown> {
-		const url = pathToFileURL(
-			join(this.moduleDirectory(category), file),
-		).href;
+		const url = pathToFileURL(join(this.moduleDirectory(category), file)).href;
 		return import(url);
 	}
 
@@ -147,10 +148,9 @@ export class Handler {
 		// loop through all the files in the events folder
 		for (const file of eventFiles) {
 			// require the event file
-			const eventFile = (await this.importModule(
-				"events",
-				file,
-			)) as { default: BotEvent };
+			const eventFile = (await this.importModule("events", file)) as {
+				default: BotEvent;
+			};
 			const { default: event } = eventFile;
 			if (!event?.enabled) continue;
 			// if the event is enabled, add it to the client
@@ -176,10 +176,9 @@ export class Handler {
 		// loop through all the files in the commands folder
 		for (const file of commandFiles) {
 			// require the command file
-			const commandFile = (await this.importModule(
-				"commands",
-				file,
-			)) as { default: BotCommand };
+			const commandFile = (await this.importModule("commands", file)) as {
+				default: BotCommand;
+			};
 			const { default: command } = commandFile;
 			if (!command?.enabled) continue;
 			// add the command to the client
@@ -198,10 +197,9 @@ export class Handler {
 		// loop through all the files in the contexts folder
 		for (const file of contextFiles) {
 			// require the context file
-			const contextFile = (await this.importModule(
-				"contexts",
-				file,
-			)) as { default: BotContext };
+			const contextFile = (await this.importModule("contexts", file)) as {
+				default: BotContext;
+			};
 			const { default: context } = contextFile;
 			if (!context?.enabled) continue;
 			// add the context to the client
@@ -220,10 +218,9 @@ export class Handler {
 		// loop through all the files in the components folder
 		for (const file of componentFiles) {
 			// require the component file
-			const componentFile = (await this.importModule(
-				"components",
-				file,
-			)) as { default: BotComponent };
+			const componentFile = (await this.importModule("components", file)) as {
+				default: BotComponent;
+			};
 			const { default: component } = componentFile;
 			if (!component?.enabled) continue;
 			// add the component to the client
@@ -242,10 +239,9 @@ export class Handler {
 		// loop through all the files in the modals folder
 		for (const file of modalFiles) {
 			// require the modal file
-			const modalFile = (await this.importModule(
-				"modals",
-				file,
-			)) as { default: BotModal };
+			const modalFile = (await this.importModule("modals", file)) as {
+				default: BotModal;
+			};
 			const { default: modal } = modalFile;
 			if (!modal?.enabled) continue;
 			// add the modal to the client
@@ -264,10 +260,9 @@ export class Handler {
 		// loop through all the files in the intervals folder
 		for (const file of intervalFiles) {
 			// require the interval file
-			const intervalFile = (await this.importModule(
-				"intervals",
-				file,
-			)) as { default: BotInterval };
+			const intervalFile = (await this.importModule("intervals", file)) as {
+				default: BotInterval;
+			};
 			const { default: interval } = intervalFile;
 			if (!interval?.enabled) continue;
 
@@ -405,8 +400,9 @@ export class Handler {
 					}
 					// Handle Application Command Autocomplete
 					case InteractionType.ApplicationCommandAutocomplete: {
-						const command =
-							this.botClient.commands.get(interaction.commandName);
+						const command = this.botClient.commands.get(
+							interaction.commandName,
+						);
 						if (!command) return;
 						return await command.autocomplete(interaction);
 					}
@@ -425,11 +421,7 @@ export class Handler {
 
 						const options =
 							remainder.length > 0 ? remainder.split("_").filter(Boolean) : [];
-						return await component.run(
-							this.botClient,
-							interaction,
-							options,
-						);
+						return await component.run(this.botClient, interaction, options);
 					}
 					// Handle Modal Submits
 					case InteractionType.ModalSubmit: {
@@ -470,7 +462,8 @@ export class Handler {
 		if (!interaction.isRepliable()) return;
 
 		try {
-			const content = "An unexpected error occurred while handling that request.";
+			const content =
+				"An unexpected error occurred while handling that request.";
 			if (interaction.replied || interaction.deferred)
 				await interaction.editReply({ content });
 			else await interaction.reply({ content, ephemeral: true });
