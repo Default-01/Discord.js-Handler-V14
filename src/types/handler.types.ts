@@ -22,6 +22,8 @@ import type { Database } from "./db.types";
 
 declare module "discord.js" {
 	export interface Client {
+		// biome-ignore lint:/suspicious/noExplicitAny: <explanation>
+		cache: Collection<string, any>;
 		config: BotConfigType;
 		db: Kysely<Database>;
 		commands: Collection<string, BotCommand>;
