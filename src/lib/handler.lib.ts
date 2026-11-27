@@ -104,7 +104,7 @@ export class Handler {
 		this.botClient.db = await this.database();
 		this.botClient.cache = new Collection();
 
-		// Load bot modules (commands, events, contexts, components, modals, intervals)
+		// Load bot modules
 		Promise.all([
 			this.loadEvents(),
 			this.loadCommands(),
