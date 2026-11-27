@@ -33,6 +33,9 @@ export class Handler {
 	}
 
 	async main(): Promise<void> {
+		// Validate the configuration file
+		await this.validateConfig();
+
 		// Load all modules
 		await this.modules();
 
@@ -77,7 +80,10 @@ export class Handler {
 	private async login() {
 		try {
 			if (!config.bot_token || config.bot_token.trim() === "") {
-				Logger({ message: "Bot token is missing or invalid.", level: "ERROR" });
+				Logger({
+					message: "Bot token is missing or invalid.",
+					level: "ERROR",
+				});
 				process.exit(1);
 			}
 			// Log in the bot using the token from the config file
@@ -372,5 +378,9 @@ export class Handler {
 				}
 			}
 		});
+	}
+
+	public async validateConfig(): Promise<void> {
+		// validate the config file using zod schema
 	}
 }
