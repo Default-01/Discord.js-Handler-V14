@@ -21,7 +21,7 @@ export type LogLevel =
 	| "SUCCESS"
 	| "WARNING"
 	| "DEBUG"
-	| "AUTH";
+	| "HANDLER";
 
 interface LogEntry {
 	id: string;
@@ -66,15 +66,8 @@ String.prototype.replacer = function (replaceData) {
 // Logger state management
 class LoggerState {
 	private logs: Map<string, LogEntry> = new Map();
-	private spinnerIntervals: Map<string, NodeJS.Timeout> = new Map();
-	private activeSpinners: Set<string> = new Set();
 
-	addLog(
-		message: string,
-		level: LogLevel,
-		isSpinner: boolean = false,
-		module?: string,
-	): string {
+	addLog(message: string, level: LogLevel, module?: string): string {
 		const id = `${Date.now()}-${Math.random()}`;
 		const log: LogEntry = {
 			id,
@@ -119,11 +112,6 @@ class LoggerState {
 			(log.module ? chalk.white.bold(log.module) + chalk.gray(" › ") : "") +
 			log.message;
 
-		// If there are active spinners, clear the current line first
-		if (this.activeSpinners.size > 0) {
-			process.stdout.write("\r\x1b[K");
-		}
-
 		console.log(formattedMessage);
 	}
 
@@ -141,7 +129,7 @@ const logConfig = {
 	SUCCESS: { color: chalk.green, symbol: "✓", label: "success" },
 	WARNING: { color: chalk.yellow, symbol: "!", label: "warning" },
 	DEBUG: { color: chalk.gray, symbol: "·", label: "debug" },
-	AUTH: { color: chalk.magenta, symbol: "⁎", label: "auth" },
+	HANDLER: { color: chalk.magenta, symbol: "⁎", label: "handler" },
 };
 
 // Initialize the logger UI
@@ -226,7 +214,7 @@ export function Logger({ message, level, module }: LoggerParams): string {
 	const isSpinner = typeof message === "string" && message.includes("SPINNER:");
 	const cleanMessage = isSpinner ? message.replace("SPINNER:", "") : message;
 
-	return loggerState.addLog(cleanMessage, level, isSpinner, module);
+	return loggerState.addLog(cleanMessage, level, module);
 }
 
 /**
