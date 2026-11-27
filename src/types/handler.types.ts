@@ -17,8 +17,8 @@ import type {
 	UserContextMenuCommandInteraction,
 } from "discord.js";
 import type { Kysely } from "kysely";
-import type { BotConfigType } from "../schemas/config.schema";
-import type { Database } from "./db.types";
+import type { BotConfigType } from "../schemas/config.schema.js";
+import type { Database } from "./db.types.js";
 
 declare module "discord.js" {
 	export interface Client {

@@ -1,4 +1,4 @@
-import type { BotModal } from "../../types/handler.types";
+import type { BotModal } from "../../types/handler.types.js";
 
 export default {
 	enabled: true,

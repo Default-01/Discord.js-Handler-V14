@@ -1,5 +1,5 @@
 import { ApplicationCommandType } from "discord.js";
-import type { BotContext } from "../../types/handler.types";
+import type { BotContext } from "../../types/handler.types.js";
 
 export default {
 	enabled: true,

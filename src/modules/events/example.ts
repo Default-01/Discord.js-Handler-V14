@@ -1,5 +1,5 @@
 import { type Client, Events } from "discord.js";
-import type { BotEvent } from "../../types/handler.types";
+import type { BotEvent } from "../../types/handler.types.js";
 
 export default {
 	enabled: false,

@@ -1,4 +1,4 @@
-import type { BotInterval } from "../../types/handler.types";
+import type { BotInterval } from "../../types/handler.types.js";
 
 export default {
 	enabled: false,

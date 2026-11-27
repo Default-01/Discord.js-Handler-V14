@@ -5,9 +5,9 @@
 	"license": "ISC",
 	"author": "Default-01",
 	"type": "module",
-	"main": "./build/index.js",
+	"main": "./build/src/index.js",
 	"scripts": {
-		"start": "node ./build/index.js",
+		"start": "node ./build/src/index.js",
 		"build": "tsc",
 		"dev": "tsx watch src/index.ts",
 		"check": "biome check .",

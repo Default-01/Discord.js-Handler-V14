@@ -1,7 +1,7 @@
 import { Client, GatewayIntentBits } from "discord.js";
 import { config } from "dotenv";
-import { Handler } from "./lib/handler.lib";
-import { initLogger, Logger } from "./utils/logger";
+import { Handler } from "./lib/handler.lib.js";
+import { initLogger, Logger } from "./utils/logger.js";
 
 async function startBot(): Promise<void> {
 	await initLogger();

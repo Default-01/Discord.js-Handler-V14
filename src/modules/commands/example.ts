@@ -1,4 +1,4 @@
-import type { BotCommand } from "../../types/handler.types";
+import type { BotCommand } from "../../types/handler.types.js";
 
 export default {
 	enabled: true,

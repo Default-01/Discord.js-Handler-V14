@@ -12,9 +12,9 @@ import {
 } from "discord.js";
 import { Kysely, MysqlDialect, SqliteDialect } from "kysely";
 import { createPool } from "mysql2";
-import config from "../../config.json";
-import { type BotConfigType, configSchema } from "../schemas/config.schema";
-import type { Database } from "../types/db.types";
+import config from "../../config.json" with { type: "json" };
+import { type BotConfigType, configSchema } from "../schemas/config.schema.js";
+import type { Database } from "../types/db.types.js";
 import type {
 	BotCommand,
 	BotComponent,
@@ -22,8 +22,8 @@ import type {
 	BotEvent,
 	BotInterval,
 	BotModal,
-} from "../types/handler.types";
-import { Logger } from "../utils/logger";
+} from "../types/handler.types.js";
+import { Logger } from "../utils/logger.js";
 
 export class Handler {
 	public botClient: Client;
@@ -105,7 +105,7 @@ export class Handler {
 		this.botClient.cache = new Collection();
 
 		// Load bot modules
-		Promise.all([
+		await Promise.all([
 			this.loadEvents(),
 			this.loadCommands(),
 			this.loadContexts(),
