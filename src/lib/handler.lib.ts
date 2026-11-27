@@ -1,4 +1,6 @@
-import { readdir } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
+import { dirname, join } from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import SQLite from "better-sqlite3";
 import {
 	ActivityType,
@@ -8,11 +10,11 @@ import {
 	Collection,
 	Events,
 	InteractionType,
+	type Interaction,
 	type PresenceStatusData,
 } from "discord.js";
 import { Kysely, MysqlDialect, SqliteDialect } from "kysely";
 import { createPool } from "mysql2";
-import config from "../../config.json" with { type: "json" };
 import { type BotConfigType, configSchema } from "../schemas/config.schema.js";
 import type { Database } from "../types/db.types.js";
 import type {
@@ -79,22 +81,20 @@ export class Handler {
 
 	private async login() {
 		try {
-			// Log in the bot using the token from the config file
-			await this.botClient.login(config.general_bot_token);
-			// Log a message indicating successful login
+			await this.botClient.login(this.botClient.config.general_bot_token);
 			Logger({
 				message: `Bot logged in successfully as ${this.botClient.user?.username}!`,
 				level: "SUCCESS",
 			});
-		} catch (_error) {
-			// Log an error message if login fails
-			Logger({ message: "Error logging in the bot.", level: "ERROR" });
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			Logger({ message: `Error logging in the bot: ${message}`, level: "ERROR" });
+			throw error;
 		}
 	}
 
 	private async modules() {
 		// Initialize the bot client with configuration and collections
-		this.botClient.config = config as unknown as BotConfigType;
 		this.botClient.commands = new Collection();
 		this.botClient.events = new Collection();
 		this.botClient.contexts = new Collection();
@@ -115,17 +115,51 @@ export class Handler {
 		]);
 	}
 
+	private moduleDirectory(category: string): string {
+		return join(
+			dirname(fileURLToPath(import.meta.url)),
+			"..",
+			"modules",
+			category,
+		);
+	}
+
+	private async moduleFiles(category: string): Promise<string[]> {
+		const files = await readdir(this.moduleDirectory(category));
+		return files.filter(
+			(file) =>
+				file.endsWith(".js") ||
+				file.endsWith(".ts") ||
+				file.endsWith(".mjs") ||
+				file.endsWith(".cjs"),
+		);
+	}
+
+	private async importModule(category: string, file: string): Promise<unknown> {
+		const url = pathToFileURL(
+			join(this.moduleDirectory(category), file),
+		).href;
+		return import(url);
+	}
+
 	private async loadEvents() {
-		const eventFiles = await readdir("./src/modules/events");
+		const eventFiles = await this.moduleFiles("events");
 		// loop through all the files in the events folder
 		for (const file of eventFiles) {
 			// require the event file
-			const eventFile = await import(`../modules/events/${file}`);
-			const { default: event } = eventFile as { default: BotEvent };
+			const eventFile = (await this.importModule(
+				"events",
+				file,
+			)) as { default: BotEvent };
+			const { default: event } = eventFile;
 			if (!event?.enabled) continue;
 			// if the event is enabled, add it to the client
-			if (event.once) this.botClient.once(event.type, event.run);
-			else this.botClient.on(event.type, event.run);
+			const listener = (...args: unknown[]) =>
+				Promise.resolve(event.run(...args)).catch((error: unknown) =>
+					this.handleModuleError(`event "${event.name}"`, error),
+				);
+			if (event.once) this.botClient.once(event.type, listener);
+			else this.botClient.on(event.type, listener);
 			// add the event to the client
 			this.botClient.events.set(event.name, event);
 		}
@@ -138,12 +172,15 @@ export class Handler {
 	}
 
 	private async loadCommands() {
-		const commandFiles = await readdir("./src/modules/commands");
+		const commandFiles = await this.moduleFiles("commands");
 		// loop through all the files in the commands folder
 		for (const file of commandFiles) {
 			// require the command file
-			const commandFile = await import(`../modules/commands/${file}`);
-			const { default: command } = commandFile as { default: BotCommand };
+			const commandFile = (await this.importModule(
+				"commands",
+				file,
+			)) as { default: BotCommand };
+			const { default: command } = commandFile;
 			if (!command?.enabled) continue;
 			// add the command to the client
 			this.botClient.commands.set(command.name, command);
@@ -157,12 +194,15 @@ export class Handler {
 	}
 
 	private async loadContexts() {
-		const contextFiles = await readdir("./src/modules/contexts");
+		const contextFiles = await this.moduleFiles("contexts");
 		// loop through all the files in the contexts folder
 		for (const file of contextFiles) {
 			// require the context file
-			const contextFile = await import(`../modules/contexts/${file}`);
-			const { default: context } = contextFile as { default: BotContext };
+			const contextFile = (await this.importModule(
+				"contexts",
+				file,
+			)) as { default: BotContext };
+			const { default: context } = contextFile;
 			if (!context?.enabled) continue;
 			// add the context to the client
 			this.botClient.contexts.set(context.name, context);
@@ -176,14 +216,15 @@ export class Handler {
 	}
 
 	private async loadComponents() {
-		const componentFiles = await readdir("./src/modules/components");
+		const componentFiles = await this.moduleFiles("components");
 		// loop through all the files in the components folder
 		for (const file of componentFiles) {
 			// require the component file
-			const componentFile = await import(`../modules/components/${file}`);
-			const { default: component } = componentFile as {
-				default: BotComponent;
-			};
+			const componentFile = (await this.importModule(
+				"components",
+				file,
+			)) as { default: BotComponent };
+			const { default: component } = componentFile;
 			if (!component?.enabled) continue;
 			// add the component to the client
 			this.botClient.components.set(component.customId, component);
@@ -197,12 +238,15 @@ export class Handler {
 	}
 
 	private async loadModals() {
-		const modalFiles = await readdir("./src/modules/modals");
+		const modalFiles = await this.moduleFiles("modals");
 		// loop through all the files in the modals folder
 		for (const file of modalFiles) {
 			// require the modal file
-			const modalFile = await import(`../modules/modals/${file}`);
-			const { default: modal } = modalFile as { default: BotModal };
+			const modalFile = (await this.importModule(
+				"modals",
+				file,
+			)) as { default: BotModal };
+			const { default: modal } = modalFile;
 			if (!modal?.enabled) continue;
 			// add the modal to the client
 			this.botClient.modals.set(modal.customId, modal);
@@ -216,17 +260,30 @@ export class Handler {
 	}
 
 	private async loadIntervals() {
-		const intervalFiles = await readdir("./src/modules/intervals");
+		const intervalFiles = await this.moduleFiles("intervals");
 		// loop through all the files in the intervals folder
 		for (const file of intervalFiles) {
 			// require the interval file
-			const intervalFile = await import(`../modules/intervals/${file}`);
-			const { default: interval } = intervalFile as { default: BotInterval };
+			const intervalFile = (await this.importModule(
+				"intervals",
+				file,
+			)) as { default: BotInterval };
+			const { default: interval } = intervalFile;
 			if (!interval?.enabled) continue;
 
-			if (interval.immediate && !interval.once) interval.run(this.botClient);
-			if (interval.once) interval.run(this.botClient);
-			else setInterval(interval.run, interval.interval, this.botClient);
+			const run = () =>
+				Promise.resolve(interval.run(this.botClient)).catch((error: unknown) =>
+					this.handleModuleError(`interval "${interval.name}"`, error),
+				);
+
+			if (interval.once) {
+				await run();
+			} else {
+				if (interval.immediate) await run();
+				setInterval(() => {
+					void run();
+				}, interval.interval);
+			}
 			// add the interval to the client
 			this.botClient.intervals.set(interval.name, interval);
 		}
@@ -322,64 +379,129 @@ export class Handler {
 	private async registerModules(): Promise<void> {
 		// Listen for the interactionCreate event
 		this.botClient.on(Events.InteractionCreate, async (interaction) => {
-			switch (interaction.type) {
-				// Handle Application Commands
-				case InteractionType.ApplicationCommand: {
-					const command =
-						this.botClient.commands.get(interaction.commandName) ||
-						this.botClient.contexts.get(interaction.commandName);
-					if (!command) return;
-					if (interaction.commandType === ApplicationCommandType.ChatInput)
-						return (command as BotCommand).run(
+			try {
+				switch (interaction.type) {
+					// Handle Application Commands
+					case InteractionType.ApplicationCommand: {
+						const command =
+							this.botClient.commands.get(interaction.commandName) ||
+							this.botClient.contexts.get(interaction.commandName);
+						if (!command) return;
+						if (interaction.commandType === ApplicationCommandType.ChatInput)
+							return await (command as BotCommand).run(
+								this.botClient,
+								interaction,
+								interaction.options,
+							);
+						if (
+							interaction.commandType === ApplicationCommandType.User ||
+							interaction.commandType === ApplicationCommandType.Message
+						)
+							return await (command as BotContext).run(
+								this.botClient,
+								interaction,
+							);
+						return;
+					}
+					// Handle Application Command Autocomplete
+					case InteractionType.ApplicationCommandAutocomplete: {
+						const command =
+							this.botClient.commands.get(interaction.commandName);
+						if (!command) return;
+						return await command.autocomplete(interaction);
+					}
+					// Handle Message Components
+					case InteractionType.MessageComponent: {
+						const component = this.botClient.components.find((candidate) =>
+							interaction.customId.startsWith(candidate.customId),
+						);
+						if (!component) return;
+
+						let remainder = interaction.customId.slice(
+							component.customId.length,
+						);
+						if (remainder.startsWith(":") || remainder.startsWith("_"))
+							remainder = remainder.slice(1);
+
+						const options =
+							remainder.length > 0 ? remainder.split("_").filter(Boolean) : [];
+						return await component.run(
 							this.botClient,
 							interaction,
-							interaction.options,
+							options,
 						);
-					if (
-						interaction.commandType === ApplicationCommandType.User ||
-						interaction.commandType === ApplicationCommandType.Message
-					)
-						return (command as BotContext).run(this.botClient, interaction);
-					return;
+					}
+					// Handle Modal Submits
+					case InteractionType.ModalSubmit: {
+						const modal = this.botClient.modals.find((candidate) =>
+							interaction.customId.startsWith(candidate.customId),
+						);
+						if (!modal) return;
+						return await modal.run(
+							this.botClient,
+							interaction,
+							interaction.fields,
+						);
+					}
+					default:
+						break;
 				}
-				// Handle Application Command Autocomplete
-				case InteractionType.ApplicationCommandAutocomplete: {
-					const command = this.botClient.commands.get(interaction.commandName);
-					if (!command) return;
-					return command.autocomplete(interaction);
-				}
-				// Handle Message Components
-				case InteractionType.MessageComponent: {
-					const component = this.botClient.components.find((component) =>
-						interaction.customId.startsWith(component.customId),
-					);
-					if (!component) return;
-					return component.run(
-						this.botClient,
-						interaction,
-						interaction.customId
-							.slice(component.customId.length + 1)
-							.split("_"),
-					);
-				}
-				// Handle Modal Submits
-				case InteractionType.ModalSubmit: {
-					const modal = this.botClient.modals.find((modal) =>
-						interaction.customId.startsWith(modal.customId),
-					);
-					if (!modal) return;
-					return modal.run(this.botClient, interaction, interaction.fields);
-				}
-				default: {
-					break;
-				}
+			} catch (error) {
+				await this.handleInteractionError(interaction, error);
 			}
 		});
 	}
 
+	private handleModuleError(moduleName: string, error: unknown): void {
+		const message = error instanceof Error ? error.message : String(error);
+		Logger({
+			level: "ERROR",
+			module: "handler",
+			message: `${moduleName} failed: ${message}`,
+		});
+	}
+
+	private async handleInteractionError(
+		interaction: Interaction,
+		error: unknown,
+	): Promise<void> {
+		this.handleModuleError("interaction", error);
+
+		if (!interaction.isRepliable()) return;
+
+		try {
+			const content = "An unexpected error occurred while handling that request.";
+			if (interaction.replied || interaction.deferred)
+				await interaction.editReply({ content });
+			else await interaction.reply({ content, ephemeral: true });
+		} catch (replyError) {
+			this.handleModuleError("interaction error response", replyError);
+		}
+	}
+
 	public async validateConfig(): Promise<void> {
+		let config: unknown;
+		try {
+			const configJson = await readFile(
+				join(process.cwd(), "config.json"),
+				"utf8",
+			);
+			config = JSON.parse(configJson);
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			Logger({
+				message: `Unable to read config.json: ${message}`,
+				level: "ERROR",
+			});
+			process.exit(1);
+			return;
+		}
+
 		const result = configSchema.safeParse(config);
-		if (result.success) return;
+		if (result.success) {
+			this.botClient.config = result.data;
+			return;
+		}
 
 		Logger({
 			message:

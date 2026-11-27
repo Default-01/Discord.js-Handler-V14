@@ -11,7 +11,6 @@ async function startBot(): Promise<void> {
 		message: "Starting bot...",
 	});
 
-	// Load environment variables from .env file
 	config({ quiet: true });
 
 	const client = new Client({

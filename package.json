@@ -5,9 +5,9 @@
 	"license": "ISC",
 	"author": "Default-01",
 	"type": "module",
-	"main": "./build/src/index.js",
+	"main": "./build/index.js",
 	"scripts": {
-		"start": "node ./build/src/index.js",
+		"start": "node ./build/index.js",
 		"build": "tsc",
 		"dev": "tsx watch src/index.ts",
 		"check": "biome check .",
@@ -17,7 +17,7 @@
 		"lint:write": "biome lint --write .",
 		"format": "biome format --write .",
 		"typecheck": "tsc --noEmit",
-		"validate": "npm run typecheck && npm run ci",
+		"validate": "npm run typecheck && npm run check",
 		"obfuscate": "npx javascript-obfuscator ./build --output ./bot --exclude node_modules --dead-code-injection true --debug-protection true --self-defending true --options-preset high-obfuscation --split-strings true --transform-object-keys true",
 		"release": "npm run build && npm run obfuscate"
 	},
