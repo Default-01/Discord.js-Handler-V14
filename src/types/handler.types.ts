@@ -1,22 +1,20 @@
 import type {
+	ApplicationCommandOptionData,
 	ApplicationCommandPermissions,
 	ApplicationCommandType,
+	AutocompleteInteraction,
+	CacheType,
+	ChatInputCommandInteraction,
+	Client,
 	ClientEvents,
+	Collection,
+	CommandInteractionOptionResolver,
 	InteractionContextType,
 	MessageComponentInteraction,
 	MessageContextMenuCommandInteraction,
 	ModalSubmitFields,
 	ModalSubmitInteraction,
 	UserContextMenuCommandInteraction,
-} from "discord.js";
-import type {
-	ApplicationCommandOptionData,
-	AutocompleteInteraction,
-	CacheType,
-	ChatInputCommandInteraction,
-	Client,
-	Collection,
-	CommandInteractionOptionResolver,
 } from "discord.js";
 
 declare module "discord.js" {
