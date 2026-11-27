@@ -16,13 +16,14 @@ import type {
 	ModalSubmitInteraction,
 	UserContextMenuCommandInteraction,
 } from "discord.js";
+import type { Kysely } from "kysely";
 import type { BotConfigType } from "../schemas/config.schema";
 import type { Database } from "./db.types";
 
 declare module "discord.js" {
 	export interface Client {
 		config: BotConfigType;
-		db: Database;
+		db: Kysely<Database>;
 		commands: Collection<string, BotCommand>;
 		events: Collection<string, BotEvent>;
 		contexts: Collection<string, BotContext>;
@@ -40,7 +41,7 @@ export interface BotCommand {
 	permissions?: ApplicationCommandPermissions[];
 	contexts?: InteractionContextType[];
 	options?: ApplicationCommandOptionData[];
-	autocomplete?: (interaction: AutocompleteInteraction) => void;
+	autocomplete: (interaction: AutocompleteInteraction) => void;
 	run: (
 		client: Client,
 		interaction: ChatInputCommandInteraction,
@@ -99,4 +100,12 @@ export interface BotInterval {
 	immediate?: boolean;
 	once?: boolean;
 	run: (client: Client) => void;
+}
+
+export enum LoggerLevel {
+	INFO = "info",
+	WARN = "warn",
+	ERROR = "error",
+	HANDLER = "handler",
+	DEBUG = "debug",
 }
