@@ -15,7 +15,9 @@ const SnowflakeField = z
 const sharedConfigSchema = z.object({
 	// Main Settings
 	general_bot_token: BotTokenField,
-	general_guild_id: SnowflakeField,
+	general_guild_id: SnowflakeField.min(1, {
+		message: "Guild ID cannot be empty",
+	}),
 
 	// Presence Settings
 	presence_username: z.string().optional(),
