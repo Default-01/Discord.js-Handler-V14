@@ -1,0 +1,327 @@
+# Discord.js Handler V14
+
+A modular Discord.js v14 bot handler built with TypeScript. It automatically loads slash commands, context menus, message components, modals, events, and intervals, and provides SQLite or MySQL database support through Kysely.
+
+## Features
+
+- Slash and context-menu command registration
+- Component and modal interaction routing
+- Discord event modules
+- Immediate or recurring interval modules
+- Autocomplete support
+- SQLite database support enabled by default
+- Optional MySQL database support
+- Shared `discord.js` client collections and database access
+- Zod configuration validation
+- Colored terminal logging
+
+## Requirements
+
+- Node.js 20 or newer
+- npm
+- A Discord application and bot
+- A bot token and an application ID
+
+Create the bot from the [Discord Developer Portal](https://discord.com/developers/applications), enable the required privileged intents, and invite it to a guild with the `applications.commands` scope.
+
+## Installation
+
+```powershell
+npm install
+```
+
+The project entry point is `src/index.ts`. Development mode uses `tsx` and watches the TypeScript source:
+
+```powershell
+npm run dev
+```
+
+To type-check and compile the project:
+
+```powershell
+npm run build
+```
+
+After compiling, run:
+
+```powershell
+npm start
+```
+
+The built application is written to `build/`.
+
+## Configuration
+
+Bot configuration is stored in `config.json` at the repository root.
+
+```json
+{
+  "general_bot_token": "YOUR_BOT_TOKEN",
+  "general_guild_id": "YOUR_GUILD_ID",
+  "presence_username": "",
+  "presence_type": "playing",
+  "presence_status": "online",
+  "presence_activity": "Discord",
+  "database_enabled": false,
+  "database_host": "",
+  "database_port": 5432,
+  "database_user": "",
+  "database_password": "",
+  "database_name": ""
+}
+```
+
+### Configuration fields
+
+| Field | Description |
+| --- | --- |
+| `general_bot_token` | Bot token from the Discord Developer Portal. |
+| `general_guild_id` | Numeric Discord guild ID. |
+| `presence_username` | Optional username to set once the bot is ready. |
+| `presence_type` | `playing`, `streaming`, `listening`, `watching`, or `competing`. |
+| `presence_status` | `online`, `idle`, `dnd`, or `invisible`. |
+| `presence_activity` | Optional presence activity name. |
+| `database_enabled` | `true` for MySQL; `false` for SQLite. |
+| `database_host` | MySQL host. Required when MySQL is enabled. |
+| `database_port` | MySQL port. Required when MySQL is enabled. |
+| `database_user` | MySQL username. Required when MySQL is enabled. |
+| `database_password` | MySQL password. Required when MySQL is enabled. |
+| `database_name` | MySQL database name. Required when MySQL is enabled. |
+
+The configuration is validated with Zod before modules are loaded. Invalid values stop startup and list each configuration error in the console.
+
+### Security
+
+- Never commit a real bot token or database password.
+- `config.json` is ignored by Git. Use a placeholder for tracked examples.
+- If a token has already been committed or shared, reset it in the Discord Developer Portal immediately.
+- The MySQL connection settings are read directly from `config.json`.
+
+### Discord intents
+
+The handler currently enables:
+
+- `Guilds`
+- `GuildMembers`
+- `GuildMessages`
+- `MessageContent`
+
+The `GuildMembers` and `MessageContent` intents may require privileged intent approval in the Discord Developer Portal.
+
+## Database
+
+When `database_enabled` is `false`, the handler uses `database.sqlite` at the repository root.
+
+When `database_enabled` is `true`, it creates a MySQL connection pool using Kysely and `mysql2`. Database credentials are required in that mode.
+
+The database instance is available to modules through `client.db`, and the database type definitions live in `src/types/db.types.ts`.
+
+```ts
+const people = await client.db
+  .selectFrom("person")
+  .selectAll()
+  .execute();
+```
+
+Update `Database` in `src/types/db.types.ts` to match tables used by the bot.
+
+## Module structure
+
+All modules are placed below `src/modules/` and must export a default object matching the corresponding interface in `src/types/handler.types.ts`.
+
+```text
+src/modules/
+├── commands/     Application (slash) commands
+├── contexts/     User and message context menus
+├── components/   Buttons and select-menu components
+├── events/       Discord client events
+├── intervals/    Repeating timers
+└── modals/       Modal submissions
+```
+
+Set `enabled: false` to keep a module file in place without loading it.
+
+### Slash command
+
+Create `src/modules/commands/ping.ts`:
+
+```ts
+import type { BotCommand } from "../../types/handler.types";
+
+export default {
+  enabled: true,
+  name: "ping",
+  description: "Replies with pong",
+  options: [],
+  autocomplete(_interaction) {},
+  run: async (_client, interaction) => {
+    await interaction.reply("Pong!");
+  },
+} satisfies BotCommand;
+```
+
+The handler loads slash commands and context menus, then registers them globally with Discord once the client is ready.
+
+### Event
+
+Create `src/modules/events/ready.ts`:
+
+```ts
+import { type Client, Events } from "discord.js";
+import type { BotEvent } from "../../types/handler.types";
+
+export default {
+  enabled: true,
+  name: "ready",
+  type: Events.ClientReady,
+  once: true,
+  run: (client: Client) => {
+    console.log(`Logged in as ${client.user?.username}`);
+  },
+} satisfies BotEvent;
+```
+
+`once` registers the listener with `Client.once`; otherwise the handler uses `Client.on`.
+
+### Component
+
+Create `src/modules/components/confirm.ts`:
+
+```ts
+import type { BotComponent } from "../../types/handler.types";
+
+export default {
+  enabled: true,
+  customId: "confirm",
+
+  run: async (_client, interaction, options) => {
+    await interaction.reply({
+      content: `Confirmed: ${options.join("_")}`,
+      ephemeral: true,
+    });
+  },
+} satisfies BotComponent;
+```
+
+Components are matched by a custom ID prefix. With custom ID `confirm:accept`, the component receives `["accept"]`. Custom ID format is `<customId>:<underscore-separated-options>`.
+
+### Context menu
+
+Create `src/modules/contexts/profile.ts`:
+
+```ts
+import { ApplicationCommandType } from "discord.js";
+import type { BotContext } from "../../types/handler.types";
+
+export default {
+  enabled: true,
+  name: "View Profile",
+  type: ApplicationCommandType.User,
+
+  run: async (_client, interaction) => {
+    await interaction.reply({
+      content: `User: ${interaction.targetUser.tag}`,
+      ephemeral: true,
+    });
+  },
+} satisfies BotContext;
+```
+
+Use `ApplicationCommandType.Message` for message context menus.
+
+### Modal
+
+Create `src/modules/modals/report.ts`:
+
+```ts
+import type { BotModal } from "../../types/handler.types";
+
+export default {
+  enabled: true,
+  customId: "report",
+
+  run: async (_client, interaction, fields) => {
+    const reason = fields.getTextInputValue("reason");
+    await interaction.reply({
+      content: `Report reason: ${reason}`,
+      ephemeral: true,
+    });
+  },
+} satisfies BotModal;
+```
+
+Modals are matched by custom ID prefix.
+
+### Interval
+
+Create `src/modules/intervals/status.ts`:
+
+```ts
+import type { BotInterval } from "../../types/handler.types";
+
+export default {
+  enabled: true,
+  name: "status",
+  interval: 60_000,
+  immediate: false,
+  once: false,
+
+  run: (_client) => {
+    console.log("Status interval executed");
+  },
+} satisfies BotInterval;
+```
+
+Set `once: true` to execute the interval function once instead of scheduling it. Set `immediate: true` to execute an interval once before its timer begins.
+
+## Shared client properties
+
+Module code can access these properties on the Discord client:
+
+| Property | Type | Purpose |
+| --- | --- | --- |
+| `client.config` | `BotConfigType` | Validated bot configuration |
+| `client.db` | `Kysely<Database>` | Kysely database instance |
+| `client.commands` | `Collection<string, BotCommand>` | Loaded slash commands |
+| `client.contexts` | `Collection<string, BotContext>` | Loaded context menus |
+| `client.components` | `Collection<string, BotComponent>` | Loaded components |
+| `client.modals` | `Collection<string, BotModal>` | Loaded modals |
+| `client.events` | `Collection<string, BotEvent>` | Loaded events |
+| `client.intervals` | `Collection<string, BotInterval>` | Loaded intervals |
+| `client.cache` | `Collection<string, unknown>` | General-purpose cache |
+
+These properties are declared through module augmentation in `src/types/handler.types.ts`.
+
+## Scripts
+
+| Command | Description |
+| --- | --- |
+| `npm run dev` | Start from TypeScript source and watch for changes. |
+| `npm run build` | Compile TypeScript into `build/`. |
+| `npm start` | Run the compiled application. |
+| `npm run typecheck` | Run TypeScript validation without emitting files. |
+| `npm run check` | Run all configured Biome checks. |
+| `npm run check:write` | Apply safe Biome fixes. |
+| `npm run lint` | Run Biome lint checks. |
+| `npm run format` | Format the project with Biome. |
+| `npm run release` | Build and create an obfuscated `bot/` package. |
+
+## Release package
+
+`npm run release` compiles and obfuscates the `build/` directory into `bot/`. The generated package contains the JavaScript runtime and starter scripts for Windows and Unix-like systems.
+
+## Project layout
+
+```text
+src/
+  index.ts              Bot startup
+  lib/handler.lib.ts    Module loading and interaction routing
+  modules/             Commands and other handler modules
+  schemas/             Zod configuration schema
+  types/               Handler and database types
+  utils/logger.ts      Colored terminal logger
+build/                  Compiled JavaScript output
+bot/                    Obfuscated release output
+config.json             Local bot configuration
+database.sqlite         SQLite database
+```
