@@ -1,12 +1,10 @@
-import { ActivityType, PresenceUpdateStatus } from "discord.js";
 import z from "zod";
 
 const BotTokenField = z
 	.string()
-	.regex(
-		/^([A-Za-z0-9_-]{24}\.[A-Za-z0-9_-]{6}\.[A-Za-z0-9_-]{27}|mfa\.[A-Za-z0-9_-]{84})$/,
-		{ error: "Invalid bot token" },
-	);
+	.regex(/^[A-Za-z0-9]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/, {
+		error: "Invalid bot token",
+	});
 
 const SnowflakeField = z
 	.string()
@@ -14,24 +12,49 @@ const SnowflakeField = z
 		message: "Invalid ID",
 	});
 
-export const configSchema = z.object({
+const sharedConfigSchema = z.object({
 	// Main Settings
-	bot_token: BotTokenField,
+	general_bot_token: BotTokenField,
 	general_guild_id: SnowflakeField,
-
-	// Database Settings
-	database_enabled: z.boolean(),
-	database_host: z.string(),
-	database_port: z.number().int().positive(),
-	database_user: z.string(),
-	database_password: z.string(),
-	database_name: z.string(),
 
 	// Presence Settings
 	presence_username: z.string().optional(),
-	presence_type: z.enum(ActivityType),
-	presence_status: z.enum(PresenceUpdateStatus),
+	presence_type: z
+		.enum(["playing", "streaming", "listening", "watching", "competing"])
+		.optional(),
+	presence_status: z.enum(["online", "idle", "dnd", "invisible"]).optional(),
 	presence_activity: z.string().optional(),
 });
+
+const databaseConfigSchema = {
+	database_host: z
+		.string()
+		.min(1, { message: "Database host cannot be empty" }),
+	database_port: z.number().int().positive(),
+	database_user: z
+		.string()
+		.min(1, { message: "Database user cannot be empty" }),
+	database_password: z
+		.string()
+		.min(1, { message: "Database password cannot be empty" }),
+	database_name: z
+		.string()
+		.min(1, { message: "Database name cannot be empty" }),
+};
+
+export const configSchema = z.discriminatedUnion("database_enabled", [
+	sharedConfigSchema.extend({
+		database_enabled: z.literal(true),
+		...databaseConfigSchema,
+	}),
+	sharedConfigSchema.extend({
+		database_enabled: z.literal(false),
+		database_host: z.string().optional(),
+		database_port: z.number().int().positive().optional(),
+		database_user: z.string().optional(),
+		database_password: z.string().optional(),
+		database_name: z.string().optional(),
+	}),
+]);
 
 export type BotConfigType = z.infer<typeof configSchema>;
