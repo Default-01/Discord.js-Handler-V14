@@ -15,14 +15,13 @@ import { createPool } from "mysql2";
 import config from "../../config.json";
 import type { BotConfigType } from "../schemas/config.schema";
 import type { Database } from "../types/db.types";
-import {
-	type BotCommand,
-	type BotComponent,
-	type BotContext,
-	type BotEvent,
-	type BotInterval,
-	type BotModal,
-	LoggerLevel,
+import type {
+	BotCommand,
+	BotComponent,
+	BotContext,
+	BotEvent,
+	BotInterval,
+	BotModal,
 } from "../types/handler.types";
 import { Logger } from "../utils/logger";
 

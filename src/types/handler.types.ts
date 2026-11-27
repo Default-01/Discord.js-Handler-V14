@@ -101,11 +101,3 @@ export interface BotInterval {
 	once?: boolean;
 	run: (client: Client) => void;
 }
-
-export enum LoggerLevel {
-	INFO = "info",
-	WARN = "warn",
-	ERROR = "error",
-	HANDLER = "handler",
-	DEBUG = "debug",
-}
