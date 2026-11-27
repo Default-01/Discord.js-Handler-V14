@@ -16,9 +16,13 @@ import type {
 	ModalSubmitInteraction,
 	UserContextMenuCommandInteraction,
 } from "discord.js";
+import type { BotConfigType } from "../schemas/config.schema";
+import type { Database } from "./db.types";
 
 declare module "discord.js" {
 	export interface Client {
+		config: BotConfigType;
+		db: Database;
 		commands: Collection<string, BotCommand>;
 		events: Collection<string, BotEvent>;
 		contexts: Collection<string, BotContext>;
