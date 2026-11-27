@@ -1,33 +1,33 @@
 {
-  "name": "discord.js-handler-v14",
-  "version": "4.0.0",
-  "description": "",
-  "license": "ISC",
-  "author": "Default-01",
-  "type": "module",
-  "main": "./build/index.js",
-  "scripts": {
-    "start": "node ./build/index.js",
-    "build": "tsc",
-    "dev": "tsc --watch",
-    "check": "biome check .",
-    "check:write": "biome check --write .",
-    "check:unsafe": "biome check --write --unsafe .",
-    "lint": "biome lint .",
-    "lint:write": "biome lint --write .",
-    "format": "biome format --write .",
-    "typecheck": "tsc --noEmit",
-    "validate": "npm run typecheck && npm run ci"
-  },
-  "devDependencies": {
-    "@biomejs/biome": "2.6.9",
-    "@types/node": "^26.6.11",
-    "tsx": "^4.23.15",
-    "typescript": "^7.0.2"
-  },
-  "dependencies": {
-    "discord.js": "^14.28.1",
-    "dotenv": "^18.0.10",
-    "zod": "^4.6.7"
-  }
+	"name": "discord.js-handler-v14",
+	"version": "4.0.0",
+	"description": "",
+	"license": "ISC",
+	"author": "Default-01",
+	"type": "module",
+	"main": "./build/index.js",
+	"scripts": {
+		"start": "node ./build/index.js",
+		"build": "tsc",
+		"dev": "tsc --watch",
+		"check": "biome check .",
+		"check:write": "biome check --write .",
+		"check:unsafe": "biome check --write --unsafe .",
+		"lint": "biome lint .",
+		"lint:write": "biome lint --write .",
+		"format": "biome format --write .",
+		"typecheck": "tsc --noEmit",
+		"validate": "npm run typecheck && npm run ci"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "2.6.9",
+		"@types/node": "^26.6.11",
+		"tsx": "^4.23.15",
+		"typescript": "^7.0.2"
+	},
+	"dependencies": {
+		"discord.js": "^14.28.1",
+		"dotenv": "^18.0.10",
+		"zod": "^4.6.7"
+	}
 }
