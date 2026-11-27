@@ -13,7 +13,7 @@ import {
 import { Kysely, MysqlDialect, SqliteDialect } from "kysely";
 import { createPool } from "mysql2";
 import config from "../../config.json";
-import type { BotConfigType } from "../schemas/config.schema";
+import { type BotConfigType, configSchema } from "../schemas/config.schema";
 import type { Database } from "../types/db.types";
 import type {
 	BotCommand,
@@ -381,6 +381,26 @@ export class Handler {
 	}
 
 	public async validateConfig(): Promise<void> {
-		// validate the config file using zod schema
+		const result = configSchema.safeParse(config);
+		if (result.success) return;
+
+		Logger({
+			message:
+				"Invalid configuration in config.json. Please fix the following:",
+			level: "ERROR",
+		});
+
+		for (const issue of result.error.issues) {
+			const configPath =
+				issue.path.length > 0
+					? issue.path.map(String).join(".")
+					: "config.json";
+			Logger({
+				message: `  ${configPath} → ${issue.message}`,
+				level: "ERROR",
+			});
+		}
+
+		process.exit(1);
 	}
 }

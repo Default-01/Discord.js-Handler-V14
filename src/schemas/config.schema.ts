@@ -3,7 +3,7 @@ import z from "zod";
 
 export const configSchema = z.object({
 	// Main Settings
-	general_bot_token: z.string().min(1),
+	bot_token: z.string().min(1),
 	general_guild_id: z.string().min(1),
 
 	// Database Settings
