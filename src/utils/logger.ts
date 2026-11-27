@@ -158,10 +158,10 @@ function displayStartupLogo() {
 
 	console.log("");
 	console.log(chalk.dim.bold("\n Welcome to"));
-	console.log(chalk.bold("  ___  ___ ___    _  _ _____  ___   _ ___ "));
-	console.log(chalk.bold(" |   \\| _ )   \\  | \\| | __\\ \\/ / | | / __/"));
-	console.log(chalk.bold(" | |) | _ \\ |) | | .\\ | _| >  <| |_| \\__ \\"));
-	console.log(chalk.bold(" |___/|___/___/  |_|\\_|___/_/\\_\\\\___/|___/"));
+	console.log(chalk.bold("  ___  ___ ___"));
+	console.log(chalk.bold(" |   \\| _ )   \\"));
+	console.log(chalk.bold(" | |) | _ \\ |) |"));
+	console.log(chalk.bold(" |___/|___/___/"));
 	console.log("");
 
 	console.log(chalk.gray.bold("● ") + chalk.bold("SYSTEM INFO"));
@@ -179,10 +179,6 @@ function displayStartupLogo() {
 	console.log(
 		chalk.gray("╰─") + chalk.dim(" Author: ") + chalk.cyanBright("default01"),
 	);
-	console.log("");
-
-	console.log(chalk.gray.bold("● ") + chalk.bold("INITIALIZATION"));
-	console.log(chalk.gray("╰─ ") + chalk.dim("Starting up bot services..."));
 	console.log("");
 
 	console.log(chalk.gray.bold("○ ") + chalk.bold("LOGS"));
