@@ -5,6 +5,6 @@ export default {
   name: "example",
   description: "An example command.",
   options: [],
-  autocomplete(interaction) {},
-  run: (client, interaction, options) => {},
+  autocomplete(_interaction) {},
+  run: (_client, _interaction, _options) => {},
 } satisfies BotCommand;
