@@ -76,6 +76,10 @@ export class Handler {
 
 	private async login() {
 		try {
+			if (!config.bot_token || config.bot_token.trim() === "") {
+				Logger({ message: "Bot token is missing or invalid.", level: "ERROR" });
+				process.exit(1);
+			}
 			// Log in the bot using the token from the config file
 			await this.botClient.login(config.bot_token);
 			// Log a message indicating successful login

@@ -1,9 +1,15 @@
 import { Client, GatewayIntentBits } from "discord.js";
 import { config } from "dotenv";
 import { Handler } from "./lib/handler.lib";
+import { Logger } from "./utils/logger";
+
+Logger({
+	level: "INFO",
+	message: "Starting bot...",
+});
 
 // Load environment variables from .env file
-config();
+config({ quiet: true });
 
 const client = new Client({
 	intents: [
