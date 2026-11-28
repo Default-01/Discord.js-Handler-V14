@@ -2,9 +2,7 @@ import z from "zod";
 
 const BotTokenField = z
 	.string()
-	.regex(/^[A-Za-z0-9]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/, {
-		error: "Invalid bot token",
-	});
+	.min(1, { message: "Bot token cannot be empty" });
 
 const SnowflakeField = z
 	.string()

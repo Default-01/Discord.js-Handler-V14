@@ -1,5 +1,6 @@
 /** biome-ignore-all lint:/suspicious/noExplicitAny: <explanation> */
 
+import { fileURLToPath } from "node:url";
 import chalk from "chalk";
 import fs from "fs";
 import path from "path";
@@ -7,7 +8,13 @@ import path from "path";
 let packageJson = { version: "1.0.0", name: "dbd-bot" };
 try {
 	// In production (build), look for package.json in the actual project root
-	const pkgPath = path.join(__dirname, "..", "..", "..", "package.json");
+	const currentFile = fileURLToPath(import.meta.url);
+	const pkgPath = path.resolve(
+		path.dirname(currentFile),
+		"..",
+		"..",
+		"package.json",
+	);
 	packageJson = JSON.parse(
 		fs.readFileSync(pkgPath, "utf-8"),
 	) as typeof packageJson;
@@ -30,38 +37,6 @@ interface LogEntry {
 	level: LogLevel;
 	timestamp: Date;
 }
-
-interface ReplaceData {
-	[key: string | number | symbol]: unknown;
-}
-
-// Add string prototype to replace welcomer variables
-declare global {
-	interface String {
-		replacer(replaceData: ReplaceData): string;
-	}
-}
-
-/**
- * Replacer function to replace all instances of a string in a string
- */
-String.prototype.replacer = function (replaceData) {
-	const keysWithBraces = Object.keys(replaceData).map((key) => `{${key}}`);
-	const regex = new RegExp(keysWithBraces.join("|"), "g");
-	return this.replace(regex, (match: string) => {
-		const keyWithoutBraces = match.slice(1, -1);
-		const value = replaceData[keyWithoutBraces];
-		if (value === undefined) return match;
-		if (
-			typeof value === "string" ||
-			typeof value === "number" ||
-			typeof value === "boolean"
-		) {
-			return String(value);
-		}
-		return JSON.stringify(value);
-	});
-};
 
 // Logger state management
 class LoggerState {

@@ -1,5 +1,5 @@
 import { readdir, readFile } from "node:fs/promises";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import SQLite from "better-sqlite3";
 import {
@@ -13,7 +13,7 @@ import {
 	InteractionType,
 	type PresenceStatusData,
 } from "discord.js";
-import { Kysely, MysqlDialect, SqliteDialect } from "kysely";
+import { Kysely, MysqlDialect, SqliteDialect, sql } from "kysely";
 import { createPool } from "mysql2";
 import { configSchema } from "../schemas/config.schema.js";
 import type { Database } from "../types/db.types.js";
@@ -29,34 +29,41 @@ import { Logger } from "../utils/logger.js";
 
 export class Handler {
 	public botClient: Client;
+	private readonly intervalTimers = new Set<ReturnType<typeof setInterval>>();
+	private sqliteDatabase: SQLite.Database | undefined;
+	private shuttingDown = false;
 
 	constructor(botClient: Client) {
 		this.botClient = botClient;
 	}
 
 	async main(): Promise<void> {
-		// Validate the configuration file
 		await this.validateConfig();
-
-		// Load all modules
 		await this.modules();
-
-		// Log in the bot
 		await this.login();
-
-		// Register interaction handlers
 		await this.registerModules();
-
-		// Update bot presence
 		await this.updatePresence();
+	}
+
+	public async shutdown(): Promise<void> {
+		if (this.shuttingDown) return;
+		this.shuttingDown = true;
+		for (const timer of this.intervalTimers) clearInterval(timer);
+		this.intervalTimers.clear();
+		if (this.botClient.db) await this.botClient.db.destroy();
+		this.sqliteDatabase?.close();
+		this.botClient.destroy();
+		Logger({
+			level: "SUCCESS",
+			module: "handler",
+			message: "Bot shutdown complete",
+		});
 	}
 
 	private async database(): Promise<Kysely<Database>> {
 		let dialect: MysqlDialect | SqliteDialect;
 
-		// initialize the database
 		if (this.botClient.config.database_enabled) {
-			// initialize mysql database connection
 			dialect = new MysqlDialect({
 				pool: createPool({
 					host: this.botClient.config.database_host,
@@ -68,15 +75,24 @@ export class Handler {
 				}),
 			});
 		} else {
-			// initialize sqlite database connection
+			this.sqliteDatabase = new SQLite(
+				resolve(process.cwd(), "database.sqlite"),
+			);
 			dialect = new SqliteDialect({
-				database: new SQLite("database.sqlite"), // Use a file path instead of ":memory:" to persist data!
+				database: this.sqliteDatabase,
 			});
 		}
 
-		return new Kysely<Database>({
+		const db = new Kysely<Database>({
 			dialect,
 		});
+		try {
+			await sql`SELECT 1`.execute(db);
+		} catch (error) {
+			await db.destroy();
+			throw error;
+		}
+		return db;
 	}
 
 	private async login() {
@@ -129,18 +145,50 @@ export class Handler {
 
 	private async moduleFiles(category: string): Promise<string[]> {
 		const files = await readdir(this.moduleDirectory(category));
-		return files.filter(
-			(file) =>
-				file.endsWith(".js") ||
-				file.endsWith(".ts") ||
-				file.endsWith(".mjs") ||
-				file.endsWith(".cjs"),
-		);
+		return files
+			.filter(
+				(file) =>
+					file.endsWith(".js") ||
+					file.endsWith(".ts") ||
+					file.endsWith(".mjs") ||
+					file.endsWith(".cjs"),
+			)
+			.sort((left, right) => left.localeCompare(right));
 	}
 
 	private async importModule(category: string, file: string): Promise<unknown> {
 		const url = pathToFileURL(join(this.moduleDirectory(category), file)).href;
 		return import(url);
+	}
+
+	private validateModule(
+		category: string,
+		file: string,
+		module: unknown,
+	): module is Record<string, unknown> {
+		if (typeof module !== "object" || module === null) {
+			Logger({
+				level: "WARNING",
+				module: "handler",
+				message: `Skipped invalid ${category} module "${file}"`,
+			});
+			return false;
+		}
+		const candidate = module as Record<string, unknown>;
+		const hasName =
+			(typeof candidate.name === "string" && candidate.name.length > 0) ||
+			((category === "components" || category === "modals") &&
+				typeof candidate.customId === "string" &&
+				candidate.customId.length > 0);
+		if (typeof candidate.enabled !== "boolean" || !hasName) {
+			Logger({
+				level: "WARNING",
+				module: "handler",
+				message: `Skipped invalid ${category} module "${file}"`,
+			});
+			return false;
+		}
+		return true;
 	}
 
 	private async loadEvents() {
@@ -152,7 +200,20 @@ export class Handler {
 				default: BotEvent;
 			};
 			const { default: event } = eventFile;
-			if (!event?.enabled) continue;
+			if (
+				!event ||
+				!this.validateModule("events", file, event) ||
+				!event.enabled
+			)
+				continue;
+			if (this.botClient.events.has(event.name)) {
+				Logger({
+					level: "WARNING",
+					module: "handler",
+					message: `Duplicate event name "${event.name}" in "${file}"`,
+				});
+				continue;
+			}
 			// if the event is enabled, add it to the client
 			const listener = (...args: unknown[]) =>
 				Promise.resolve(event.run(...args)).catch((error: unknown) =>
@@ -180,7 +241,20 @@ export class Handler {
 				default: BotCommand;
 			};
 			const { default: command } = commandFile;
-			if (!command?.enabled) continue;
+			if (
+				!command ||
+				!this.validateModule("commands", file, command) ||
+				!command.enabled
+			)
+				continue;
+			if (this.botClient.commands.has(command.name)) {
+				Logger({
+					level: "WARNING",
+					module: "handler",
+					message: `Duplicate command name "${command.name}" in "${file}"`,
+				});
+				continue;
+			}
 			// add the command to the client
 			this.botClient.commands.set(command.name, command);
 		}
@@ -201,7 +275,20 @@ export class Handler {
 				default: BotContext;
 			};
 			const { default: context } = contextFile;
-			if (!context?.enabled) continue;
+			if (
+				!context ||
+				!this.validateModule("contexts", file, context) ||
+				!context.enabled
+			)
+				continue;
+			if (this.botClient.contexts.has(context.name)) {
+				Logger({
+					level: "WARNING",
+					module: "handler",
+					message: `Duplicate context name "${context.name}" in "${file}"`,
+				});
+				continue;
+			}
 			// add the context to the client
 			this.botClient.contexts.set(context.name, context);
 		}
@@ -222,7 +309,20 @@ export class Handler {
 				default: BotComponent;
 			};
 			const { default: component } = componentFile;
-			if (!component?.enabled) continue;
+			if (
+				!component ||
+				!this.validateModule("components", file, component) ||
+				!component.enabled
+			)
+				continue;
+			if (this.botClient.components.has(component.customId)) {
+				Logger({
+					level: "WARNING",
+					module: "handler",
+					message: `Duplicate component custom ID "${component.customId}" in "${file}"`,
+				});
+				continue;
+			}
 			// add the component to the client
 			this.botClient.components.set(component.customId, component);
 		}
@@ -243,7 +343,20 @@ export class Handler {
 				default: BotModal;
 			};
 			const { default: modal } = modalFile;
-			if (!modal?.enabled) continue;
+			if (
+				!modal ||
+				!this.validateModule("modals", file, modal) ||
+				!modal.enabled
+			)
+				continue;
+			if (this.botClient.modals.has(modal.customId)) {
+				Logger({
+					level: "WARNING",
+					module: "handler",
+					message: `Duplicate modal custom ID "${modal.customId}" in "${file}"`,
+				});
+				continue;
+			}
 			// add the modal to the client
 			this.botClient.modals.set(modal.customId, modal);
 		}
@@ -264,20 +377,43 @@ export class Handler {
 				default: BotInterval;
 			};
 			const { default: interval } = intervalFile;
-			if (!interval?.enabled) continue;
+			if (
+				!interval ||
+				!this.validateModule("intervals", file, interval) ||
+				!interval.enabled
+			)
+				continue;
+			if (this.botClient.intervals.has(interval.name)) {
+				Logger({
+					level: "WARNING",
+					module: "handler",
+					message: `Duplicate interval name "${interval.name}" in "${file}"`,
+				});
+				continue;
+			}
 
-			const run = () =>
-				Promise.resolve(interval.run(this.botClient)).catch((error: unknown) =>
-					this.handleModuleError(`interval "${interval.name}"`, error),
-				);
+			const run = () => {
+				if (this.shuttingDown || interval.running) return;
+				interval.running = true;
+				void Promise.resolve(interval.run(this.botClient))
+					.catch((error: unknown) =>
+						this.handleModuleError(`interval "${interval.name}"`, error),
+					)
+					.finally(() => {
+						interval.running = false;
+					});
+			};
 
 			if (interval.once) {
-				await run();
+				void Promise.resolve(interval.run(this.botClient)).catch(
+					(error: unknown) =>
+						this.handleModuleError(`interval "${interval.name}"`, error),
+				);
 			} else {
-				if (interval.immediate) await run();
-				setInterval(() => {
-					void run();
-				}, interval.interval);
+				if (interval.immediate) run();
+				this.intervalTimers.add(
+					setInterval(run, Math.max(interval.interval, 100)),
+				);
 			}
 			// add the interval to the client
 			this.botClient.intervals.set(interval.name, interval);
@@ -356,7 +492,10 @@ export class Handler {
 				];
 
 				try {
-					await readyClient.application.commands.set(applicationCommands);
+					await readyClient.application.commands.set(
+						applicationCommands,
+						config.general_guild_id,
+					);
 					Logger({
 						level: "INFO",
 						message: `Registered ${commands.size} command(s) and ${contexts.size} context menu(s)`,
@@ -404,13 +543,23 @@ export class Handler {
 							interaction.commandName,
 						);
 						if (!command) return;
+						if (!command.autocomplete) return;
 						return await command.autocomplete(interaction);
 					}
 					// Handle Message Components
 					case InteractionType.MessageComponent: {
-						const component = this.botClient.components.find((candidate) =>
-							interaction.customId.startsWith(candidate.customId),
-						);
+						const component = [...this.botClient.components.values()]
+							.sort(
+								(left, right) => right.customId.length - left.customId.length,
+							)
+							.find(
+								(candidate) =>
+									interaction.customId === candidate.customId ||
+									(interaction.customId.startsWith(candidate.customId) &&
+										[":", "_"].includes(
+											interaction.customId[candidate.customId.length] ?? "",
+										)),
+							);
 						if (!component) return;
 
 						let remainder = interaction.customId.slice(
@@ -425,9 +574,18 @@ export class Handler {
 					}
 					// Handle Modal Submits
 					case InteractionType.ModalSubmit: {
-						const modal = this.botClient.modals.find((candidate) =>
-							interaction.customId.startsWith(candidate.customId),
-						);
+						const modal = [...this.botClient.modals.values()]
+							.sort(
+								(left, right) => right.customId.length - left.customId.length,
+							)
+							.find(
+								(candidate) =>
+									interaction.customId === candidate.customId ||
+									(interaction.customId.startsWith(candidate.customId) &&
+										[":", "_"].includes(
+											interaction.customId[candidate.customId.length] ?? "",
+										)),
+							);
 						if (!modal) return;
 						return await modal.run(
 							this.botClient,
@@ -474,11 +632,9 @@ export class Handler {
 
 	public async validateConfig(): Promise<void> {
 		let config: unknown;
+		const configPath = resolve(process.cwd(), "config.json");
 		try {
-			const configJson = await readFile(
-				join(process.cwd(), "config.json"),
-				"utf8",
-			);
+			const configJson = await readFile(configPath, "utf8");
 			config = JSON.parse(configJson);
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
@@ -486,8 +642,7 @@ export class Handler {
 				message: `Unable to read config.json: ${message}`,
 				level: "ERROR",
 			});
-			process.exit(1);
-			return;
+			throw error;
 		}
 
 		const result = configSchema.safeParse(config);
@@ -513,6 +668,6 @@ export class Handler {
 			});
 		}
 
-		process.exit(1);
+		throw new Error("Invalid configuration");
 	}
 }

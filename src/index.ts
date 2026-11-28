@@ -1,5 +1,4 @@
 import { Client, GatewayIntentBits } from "discord.js";
-import { config } from "dotenv";
 import { Handler } from "./lib/handler.lib.js";
 import { initLogger, Logger } from "./utils/logger.js";
 
@@ -10,8 +9,6 @@ async function startBot(): Promise<void> {
 		level: "INFO",
 		message: "Starting bot...",
 	});
-
-	config({ quiet: true });
 
 	const client = new Client({
 		intents: [
@@ -27,6 +24,19 @@ async function startBot(): Promise<void> {
 
 	// Start the bot by running the main function
 	await botHandler.main();
+
+	const shutdown = async (signal: string) => {
+		Logger({
+			level: "INFO",
+			module: "handler",
+			message: `Received ${signal}; shutting down`,
+		});
+		await botHandler.shutdown();
+		process.exit(0);
+	};
+
+	process.once("SIGINT", () => void shutdown("SIGINT"));
+	process.once("SIGTERM", () => void shutdown("SIGTERM"));
 }
 
 startBot().catch((error) => {

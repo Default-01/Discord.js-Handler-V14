@@ -71,12 +71,15 @@ Bot configuration is stored in `config.json` at the repository root.
 }
 ```
 
+The bot token and database credentials are read from this file. Keep
+`config.json` private and never commit real credentials.
+
 ### Configuration fields
 
 | Field | Description |
 | --- | --- |
 | `general_bot_token` | Bot token from the Discord Developer Portal. |
-| `general_guild_id` | Numeric Discord guild ID. |
+| `general_guild_id` | Numeric Discord guild ID. All application commands are registered to this guild. |
 | `presence_username` | Optional username to set once the bot is ready. |
 | `presence_type` | `playing`, `streaming`, `listening`, `watching`, or `competing`. |
 | `presence_status` | `online`, `idle`, `dnd`, or `invisible`. |
@@ -160,7 +163,7 @@ export default {
 } satisfies BotCommand;
 ```
 
-The handler loads slash commands and context menus, then registers them globally with Discord once the client is ready.
+The handler loads slash commands and context menus, then registers them only in the guild specified by `general_guild_id` once the client is ready. Global application commands are not used.
 
 ### Event
 

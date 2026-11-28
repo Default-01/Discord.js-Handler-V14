@@ -9,6 +9,7 @@
 	"scripts": {
 		"start": "node ./build/index.js",
 		"build": "tsc",
+		"test": "tsc --noEmit",
 		"dev": "tsx watch src/index.ts",
 		"check": "biome check .",
 		"check:write": "biome check --write .",
@@ -33,7 +34,6 @@
 		"better-sqlite3": "^13.2.0",
 		"chalk": "^6.0.1",
 		"discord.js": "^14.28.1",
-		"dotenv": "^18.0.10",
 		"kysely": "^0.29.9",
 		"mysql2": "^3.24.6",
 		"zod": "^4.6.7"

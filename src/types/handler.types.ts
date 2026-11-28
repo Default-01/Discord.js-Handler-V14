@@ -22,8 +22,7 @@ import type { Database } from "./db.types.js";
 
 declare module "discord.js" {
 	export interface Client {
-		// biome-ignore lint:/suspicious/noExplicitAny: <explanation>
-		cache: Collection<string, any>;
+		cache: Collection<string, unknown>;
 		config: BotConfigType;
 		db: Kysely<Database>;
 		commands: Collection<string, BotCommand>;
@@ -43,7 +42,7 @@ export interface BotCommand {
 	permissions?: ApplicationCommandPermissions[];
 	contexts?: InteractionContextType[];
 	options?: ApplicationCommandOptionData[];
-	autocomplete: (interaction: AutocompleteInteraction) => void;
+	autocomplete?: (interaction: AutocompleteInteraction) => void | Promise<void>;
 	run: (
 		client: Client,
 		interaction: ChatInputCommandInteraction,
@@ -51,7 +50,7 @@ export interface BotCommand {
 			CommandInteractionOptionResolver<CacheType>,
 			"getMessage" | "getFocused"
 		>,
-	) => void;
+	) => void | Promise<void>;
 }
 
 export interface BotEvent {
@@ -59,8 +58,8 @@ export interface BotEvent {
 	name: string;
 	type: keyof ClientEvents;
 	once: boolean;
-	// biome-ignore lint:/suspicious/noExplicitAny
-	run: (...args: any) => void;
+	// biome-ignore lint:/suspicious/noExplicitAny: Discord event argument types vary by event
+	run: (...args: any[]) => void | Promise<void>;
 }
 
 export interface BotContext {
@@ -72,7 +71,7 @@ export interface BotContext {
 		interaction:
 			| UserContextMenuCommandInteraction
 			| MessageContextMenuCommandInteraction,
-	) => void;
+	) => void | Promise<void>;
 }
 
 export interface BotComponent {
@@ -82,7 +81,7 @@ export interface BotComponent {
 		client: Client,
 		interaction: MessageComponentInteraction,
 		options: string[],
-	) => void;
+	) => void | Promise<void>;
 }
 
 export interface BotModal {
@@ -92,7 +91,7 @@ export interface BotModal {
 		client: Client,
 		interaction: ModalSubmitInteraction,
 		fields: ModalSubmitFields,
-	) => void;
+	) => void | Promise<void>;
 }
 
 export interface BotInterval {
@@ -101,5 +100,6 @@ export interface BotInterval {
 	interval: number;
 	immediate?: boolean;
 	once?: boolean;
-	run: (client: Client) => void;
+	running?: boolean;
+	run: (client: Client) => void | Promise<void>;
 }
