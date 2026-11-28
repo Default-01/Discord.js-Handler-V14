@@ -144,6 +144,15 @@ src/modules/
 
 Set `enabled: false` to keep a module file in place without loading it.
 
+### Automatic permissions and cooldowns
+
+Slash commands, context menus, and components can declare `permissions` and
+`cooldown`. The handler checks these before calling the module's `run` function.
+Every listed permission is required, and a denied interaction receives a private
+response. Cooldowns are per user and specified in milliseconds; omit either
+property when that restriction is not needed. Invalid values cause the module to
+be skipped with a warning.
+
 ### Slash command
 
 Create `src/modules/commands/ping.ts`:
@@ -155,6 +164,8 @@ export default {
   enabled: true,
   name: "ping",
   description: "Replies with pong",
+  permissions: ["ManageMessages"],
+  cooldown: 5_000,
   options: [],
   autocomplete(_interaction) {},
   run: async (_client, interaction) => {
@@ -196,6 +207,8 @@ import type { BotComponent } from "../../types/handler.types";
 export default {
   enabled: true,
   customId: "confirm",
+  permissions: ["ManageMessages"],
+  cooldown: 5_000,
 
   run: async (_client, interaction, options) => {
     await interaction.reply({
@@ -220,6 +233,8 @@ export default {
   enabled: true,
   name: "View Profile",
   type: ApplicationCommandType.User,
+  permissions: ["ManageMessages"],
+  cooldown: 5_000,
 
   run: async (_client, interaction) => {
     await interaction.reply({

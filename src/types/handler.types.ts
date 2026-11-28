@@ -1,6 +1,5 @@
 import type {
 	ApplicationCommandOptionData,
-	ApplicationCommandPermissions,
 	ApplicationCommandType,
 	AutocompleteInteraction,
 	CacheType,
@@ -14,6 +13,7 @@ import type {
 	MessageContextMenuCommandInteraction,
 	ModalSubmitFields,
 	ModalSubmitInteraction,
+	PermissionResolvable,
 	UserContextMenuCommandInteraction,
 } from "discord.js";
 import type { Kysely } from "kysely";
@@ -39,7 +39,8 @@ export interface BotCommand {
 	name: string;
 	description: string;
 	nsfw?: boolean;
-	permissions?: ApplicationCommandPermissions[];
+	permissions?: PermissionResolvable[];
+	cooldown?: number;
 	contexts?: InteractionContextType[];
 	options?: ApplicationCommandOptionData[];
 	autocomplete?: (interaction: AutocompleteInteraction) => void | Promise<void>;
@@ -66,6 +67,8 @@ export interface BotContext {
 	enabled: boolean;
 	name: string;
 	type: ApplicationCommandType;
+	permissions?: PermissionResolvable[];
+	cooldown?: number;
 	run: (
 		client: Client,
 		interaction:
@@ -77,6 +80,8 @@ export interface BotContext {
 export interface BotComponent {
 	enabled: boolean;
 	customId: string;
+	permissions?: PermissionResolvable[];
+	cooldown?: number;
 	run: (
 		client: Client,
 		interaction: MessageComponentInteraction,

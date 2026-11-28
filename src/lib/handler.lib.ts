@@ -11,6 +11,7 @@ import {
 	Events,
 	type Interaction,
 	InteractionType,
+	type PermissionResolvable,
 	type PresenceStatusData,
 } from "discord.js";
 import { Kysely, MysqlDialect, SqliteDialect, sql } from "kysely";
@@ -25,6 +26,7 @@ import type {
 	BotInterval,
 	BotModal,
 } from "../types/handler.types.js";
+import { consumeCooldown, missingPermissions } from "../utils/interaction.js";
 import { Logger } from "../utils/logger.js";
 
 export class Handler {
@@ -185,6 +187,27 @@ export class Handler {
 				level: "WARNING",
 				module: "handler",
 				message: `Skipped invalid ${category} module "${file}"`,
+			});
+			return false;
+		}
+		if (
+			(candidate.cooldown !== undefined &&
+				(typeof candidate.cooldown !== "number" ||
+					!Number.isFinite(candidate.cooldown) ||
+					candidate.cooldown < 0)) ||
+			(candidate.permissions !== undefined &&
+				(!Array.isArray(candidate.permissions) ||
+					!candidate.permissions.every(
+						(permission) =>
+							typeof permission === "string" ||
+							typeof permission === "number" ||
+							typeof permission === "bigint",
+					)))
+		) {
+			Logger({
+				level: "WARNING",
+				module: "handler",
+				message: `Skipped ${category} module "${file}" because its cooldown or permissions are invalid`,
 			});
 			return false;
 		}
@@ -484,10 +507,12 @@ export class Handler {
 				// Register slash commands and context menus with error handling
 				const applicationCommands: ApplicationCommandDataResolvable[] = [
 					...[...commands.values()].map(
-						(cmd) => cmd as ApplicationCommandDataResolvable,
+						({ permissions: _permissions, cooldown: _cooldown, ...cmd }) =>
+							cmd as ApplicationCommandDataResolvable,
 					),
 					...[...contexts.values()].map(
-						(ctx) => ctx as ApplicationCommandDataResolvable,
+						({ permissions: _permissions, cooldown: _cooldown, ...ctx }) =>
+							ctx as ApplicationCommandDataResolvable,
 					),
 				];
 
@@ -521,6 +546,8 @@ export class Handler {
 							this.botClient.commands.get(interaction.commandName) ||
 							this.botClient.contexts.get(interaction.commandName);
 						if (!command) return;
+						if (!(await this.checkAccess(interaction, command.name, command)))
+							return;
 						if (interaction.commandType === ApplicationCommandType.ChatInput)
 							return await (command as BotCommand).run(
 								this.botClient,
@@ -544,6 +571,17 @@ export class Handler {
 						);
 						if (!command) return;
 						if (!command.autocomplete) return;
+						if (
+							!(await this.checkAccess(
+								interaction,
+								command.name,
+								command,
+								false,
+							))
+						) {
+							await interaction.respond([]);
+							return;
+						}
 						return await command.autocomplete(interaction);
 					}
 					// Handle Message Components
@@ -561,6 +599,14 @@ export class Handler {
 										)),
 							);
 						if (!component) return;
+						if (
+							!(await this.checkAccess(
+								interaction,
+								component.customId,
+								component,
+							))
+						)
+							return;
 
 						let remainder = interaction.customId.slice(
 							component.customId.length,
@@ -609,6 +655,48 @@ export class Handler {
 			module: "handler",
 			message: `${moduleName} failed: ${message}`,
 		});
+	}
+
+	private async checkAccess(
+		interaction: Interaction,
+		moduleName: string,
+		access: {
+			permissions?: PermissionResolvable[];
+			cooldown?: number;
+		},
+		enforceCooldown = true,
+	): Promise<boolean> {
+		const missing = missingPermissions(interaction, access.permissions);
+		if (missing.length > 0) {
+			if (interaction.isRepliable()) {
+				await interaction.reply({
+					content: `You do not have the required permissions: ${missing
+						.map(String)
+						.join(", ")}.`,
+					ephemeral: true,
+				});
+			}
+			return false;
+		}
+
+		if (enforceCooldown && access.cooldown) {
+			const remainingMs = consumeCooldown(
+				interaction,
+				moduleName,
+				access.cooldown,
+			);
+			if (remainingMs > 0) {
+				if (interaction.isRepliable()) {
+					await interaction.reply({
+						content: `Please wait ${(remainingMs / 1000).toFixed(1)} seconds before using this again.`,
+						ephemeral: true,
+					});
+				}
+				return false;
+			}
+		}
+
+		return true;
 	}
 
 	private async handleInteractionError(
